@@ -7,6 +7,7 @@ PGPW="$(openssl rand -hex 16)"
 su postgres -c "psql -v ON_ERROR_STOP=1 -c \"CREATE USER samdo_app WITH PASSWORD '$PGPW';\""
 su postgres -c "psql -v ON_ERROR_STOP=1 -c 'CREATE DATABASE samdo_db OWNER samdo_app;'"
 su postgres -c "psql -d samdo_db -v ON_ERROR_STOP=1 -f schema.sql"
+su postgres -c "psql -d samdo_db -v ON_ERROR_STOP=1 -c 'ALTER TABLE menu_data OWNER TO samdo_app;'"
 cat > .env <<ENVEOF
 PORT=3006
 PGHOST=127.0.0.1
