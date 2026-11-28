@@ -1,0 +1,14 @@
+{
+  "name": "samdo-menu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Samdo electronic menu - static site + PostgreSQL API (VPS deployment)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node scripts/seed.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

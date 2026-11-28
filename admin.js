@@ -17,29 +17,19 @@ function login(){
   var u=inp('', 'text');u.autocomplete='username';var p=inp('','password');p.autocomplete='current-password';
   b.appendChild(lab('اسم المستخدم',u));b.appendChild(lab('كلمة المرور',p));
   var e=el('div','err');
-  function go(){if(u.value.trim()==='admin'&&p.value==='admin123'){sessionStorage.setItem('samdo_adm','1');start();}else e.textContent='بيانات الدخول غير صحيحة';}
+  function go(){e.className='hint';e.textContent='جاري التحقق...';
+    Store.admin.login(u.value.trim(),p.value).then(function(j){localStorage.setItem(TOK,j.token);sessionStorage.setItem('samdo_adm','1');start();})
+    .catch(function(){e.className='err';e.textContent='بيانات الدخول غير صحيحة';});}
   p.onkeydown=function(ev){if(ev.key==='Enter')go();};
   var r=el('div','row');r.style.marginTop='14px';r.appendChild(btn('دخول',null,go));b.appendChild(r);b.appendChild(e);w.appendChild(b);root.appendChild(w);
 }
-/* ---- token setup ---- */
-function tokenScreen(msg){
-  clear();var w=el('div','wrap');var b=el('div','box');b.appendChild(el('h3',null,'ربط المنيو بالمستودع (مرة واحدة)'));
-  var ol=el('ol','steps');
-  ['افتح github.com/settings/personal-access-tokens/new','Token name: samdo-admin، والصلاحية Expiration مثلاً سنة','Repository access ← Only select repositories ← اختر samdo-menu فقط','Repository permissions ← Contents: Read and write','اضغط Generate token وانسخه والصقه هنا. يتخزن في هذا المتصفح فقط.'].forEach(function(s){ol.appendChild(el('li',null,s));});
-  b.appendChild(ol);var t=inp('','password','github_pat_...');t.dir='ltr';b.appendChild(lab('التوكن',t));
-  var e=el('div','err',msg||'');
-  var r=el('div','row');r.style.marginTop='12px';
-  r.appendChild(btn('حفظ وتحقق',null,function(){var v=t.value.trim();if(!v){e.textContent='الصق التوكن';return;}e.className='hint';e.textContent='جاري التحقق...';
-    Store.admin.check(v).then(function(){localStorage.setItem(TOK,v);start();}).catch(function(x){e.className='err';e.textContent='فشل: '+x.message;});}));
-  r.appendChild(btn('خروج','sec',logout));b.appendChild(r);b.appendChild(e);w.appendChild(b);root.appendChild(w);
-}
-function logout(){sessionStorage.removeItem('samdo_adm');login();}
+function logout(){sessionStorage.removeItem('samdo_adm');localStorage.removeItem(TOK);login();}
 function start(){
   if(sessionStorage.getItem('samdo_adm')!=='1')return login();
-  if(!tok())return tokenScreen();
+  if(!tok())return login();
   clear();root.appendChild(el('div','wrap',null)).appendChild(el('p','note big','جاري تحميل البيانات...'));
   Store.admin.load(tok()).then(function(r){state.data=r.data;state.sha=r.sha;state.dirty=false;main();}).catch(function(x){
-    if(x.status===401||x.status===403||x.status===404){localStorage.removeItem(TOK);tokenScreen('التوكن غير صالح أو بلا صلاحية: '+x.message);}
+    if(x.status===401||x.status===403){logout();}
     else{clear();var w=el('div','wrap');w.appendChild(el('p','err','تعذر التحميل: '+x.message));w.appendChild(btn('إعادة المحاولة',null,start));root.appendChild(w);}
   });
 }
@@ -50,14 +40,14 @@ function drawTop(){
   in_.appendChild(el('b',null,'لوحة تحكم صمدو'));
   var r=el('div','row');if(state.dirty)r.appendChild(el('span','dirty','تعديلات غير منشورة'));
   r.appendChild(btn(state.busy?'جاري النشر...':'نشر التعديلات',null,publish));
-  var m=btn('⋯','sec sm',function(){var x=confirm('تغيير التوكن؟ (موافق) / تسجيل الخروج؟ (إلغاء)');if(x){localStorage.removeItem(TOK);tokenScreen();}else logout();});r.appendChild(m);
+  r.appendChild(btn('خروج','sec sm',logout));
   in_.appendChild(r);topEl.appendChild(in_);
 }
 function main(){
   clear();topEl=el('div','top');root.appendChild(topEl);drawTop();
   var w=el('div','wrap');
   catEl=el('div','box');listEl=el('div','box');w.appendChild(listEl);w.appendChild(catEl);
-  var f=el('p','hint','بعد النشر تظهر التعديلات للزبائن خلال دقيقة تقريباً (GitHub Pages).');w.appendChild(f);
+  var f=el('p','hint','التعديلات تظهر للزبائن فور الضغط على نشر.');w.appendChild(f);
   root.appendChild(w);drawCats();drawItems();
 }
 function catName(id){var c=state.data.cats.filter(function(x){return x.id===id;})[0];return c?c.name:'';}
@@ -171,9 +161,9 @@ function publish(){
   pend.forEach(function(i){chain=chain.then(function(){var p='img/u/'+i.id+'-'+Date.now().toString(36)+'.jpg';return Store.admin.uploadImage(p,i._pend,t).then(function(){i.img=p;delete i._pend;});});});
   chain.then(function(){
     var out=JSON.parse(JSON.stringify(state.data));return Store.admin.save(out,state.sha,t);
-  }).then(function(sha){state.sha=sha;state.dirty=false;state.busy=false;drawTop();drawItems();toast('تم النشر ✓ تظهر للزبائن خلال دقيقة');})
+  }).then(function(sha){state.sha=sha;state.dirty=false;state.busy=false;drawTop();drawItems();toast('تم النشر ✓');})
   .catch(function(x){state.busy=false;drawTop();
-    if(x.status===409||/does not match/i.test(x.message))alert('البيانات اتغيرت من مكان تاني. حدّث الصفحة ثم أعد التعديل.');else alert('فشل النشر: '+x.message);});
+    if(x.status===401||x.status===403){alert('انتهت الجلسة، سجّل الدخول من جديد.');logout();}else alert('فشل النشر: '+x.message);});
 }
 if(sessionStorage.getItem('samdo_adm')==='1')start();else login();
 })();
